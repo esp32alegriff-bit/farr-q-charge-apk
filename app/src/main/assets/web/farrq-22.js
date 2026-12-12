@@ -550,6 +550,8 @@ const farr22={
     window.__L22=L;
     try{ensurePromptDom();checkPrompt(L);}catch(e){}
     try{paintEst();}catch(e){}
+    /* 12 Dec 2026: keep today's power and spend live while a charge runs (at most every 20 s) */
+    try{const h=document.getElementById('s-home');if(h&&h.classList.contains('on')&&Date.now()-(farr22._rh||0)>20000){farr22._rh=Date.now();renderHome();}}catch(e){}
     try{if(L&&L.online&&Date.now()-(farr22._pf||0)>5*60000){farr22._pf=Date.now();setTimeout(()=>prefetch().catch(()=>{}),4000);}}catch(e){}
   },
   savePct(){

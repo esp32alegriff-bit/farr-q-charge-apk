@@ -4,6 +4,10 @@ import org.json.*;
 /** Test-only access to the package-private Store methods. */
 public class StoreTestAccess {
     public static int add(Context c, JSONArray in, String storeId) { return Store.addSessions(c, "sessions", in, storeId, false); }
+    public static JSONArray all(Context c) { return Store.array(c, "sessions"); }
+    public static void put(Context c, JSONArray a) { Store.putArray(c, "sessions", a); }
+    public static void setField(Context c, long start, String f, String v) { Store.setSessionField(c, "sessions", start, f, v); }
+    public static JSONObject holding(Context c, long start) { return Store.sessionHolding(c, "sessions", start); }
     public static int count(Context c) { return Store.array(c, "sessions").length(); }
     public static int copies(Context c) { JSONArray a = Store.array(c, "sessions"); int n = 0; for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optBoolean("from_sheet")) n++; return n; }
     public static int realCount(Context c) { return count(c) - copies(c); }

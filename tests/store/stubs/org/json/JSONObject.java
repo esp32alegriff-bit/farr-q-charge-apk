@@ -11,6 +11,7 @@ public class JSONObject {
     public JSONObject put(String k, double v) throws JSONException { m.put(k, v); return this; }
     public JSONObject put(String k, boolean v) throws JSONException { m.put(k, v); return this; }
     public Object get(String k) throws JSONException { if (!m.containsKey(k)) throw new JSONException("missing " + k); return m.get(k); }
+    public Object remove(String k) { return m.remove(k); }
     public boolean has(String k) { return m.containsKey(k); }
     public int length() { return m.size(); }
     public JSONArray names() { if (m.isEmpty()) return null; JSONArray a = new JSONArray(); for (String k : m.keySet()) a.put(k); return a; }

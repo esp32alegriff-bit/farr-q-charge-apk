@@ -265,8 +265,9 @@ final class ShellyMeter extends MeterApi {
             s.put("end_reason", d.reason); s.put("time_valid", true);
             ss.put(s);
             while (ss.length() > 500) ss.remove(0);
-            if (!firstTime) addEvent(st, d.endTs * 1000L, "session_end", "info",
-                    String.format(Locale.US, "Charging finished, %.2f kWh in %d min", kwh, (int) ((d.endTs - d.startTs) / 60)));
+            if (!firstTime) addEvent(st, d.endTs * 1000L, "session_end", "info", "meter_gap".equals(d.reason)
+                    ? String.format(Locale.US, "The meter lost its records during a charge: %.2f kWh recorded before the gap", kwh)   // 12 Dec 2026
+                    : String.format(Locale.US, "Charging finished, %.2f kWh in %d min", kwh, (int) ((d.endTs - d.startTs) / 60)));
         }
         if (firstTime && ls.open) lastStartEv = Math.max(lastStartEv, ls.startTs);
         if (!firstTime && ls.open && ls.startTs > lastStartEv) {

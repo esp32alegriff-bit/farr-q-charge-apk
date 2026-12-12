@@ -35,11 +35,14 @@ final class FullCharge {
         for (int i = 0; i < added.length(); i++) {
             JSONObject s = added.optJSONObject(i);
             if (s == null || s.has("full")) continue;
+            if (s.optString("end_reason", "").startsWith("meter_gap")) continue;   // 12 Dec 2026: the meter lost the charge, nobody stopped it: never judged
             if (s.optDouble("kwh") < 0.2 || s.optLong("duration_s") < 300) continue;
             if (nowMs - s.optLong("end_ms") > FRESH_MS) continue;
             if (best == null || s.optLong("end_ms") > best.optLong("end_ms")) best = s;
         }
         if (best == null) return;
+        JSONObject whole = Store.sessionHolding(c, "sessions", best.optLong("start_ms"));   // 12 Dec 2026: judge the whole joined charge
+        if (whole != null && whole.optLong("end_ms") == best.optLong("end_ms")) best = whole;
         JSONObject old = Store.object(c, KEY);
         if (old.has("start_ms")) finish(c, old, "unsure", "A newer charge started before this one was decided.");
         JSONObject p = new JSONObject();

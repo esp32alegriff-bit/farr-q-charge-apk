@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 /** Everything the 1.7 layer keeps on the phone (the 1.6 screens keep their own data in WebView localStorage). */
 final class Store {
-    static final String APP_VERSION = "Ver_FarrQ_2.2.8.5_C";
+    static final String APP_VERSION = "Ver_FarrQ_2.2.8.5_D";
     static final int MAX_SESSIONS = 5000;
     static final int MAX_ALERTS = 1000;
 
@@ -129,7 +129,8 @@ final class Store {
             String k = s.optString("store_id") + "#" + s.optLong("seq") + "#" + s.optLong("start_ms");
             if (keys.add(k)) { have.put(s); added++; }
         }
-        if (added > 0) {
+        boolean folded = SessionFold.fold(have);   // 12 Dec 2026: a charge split by a short meter gap is one charge again
+        if (added > 0 || folded) {
             purgeSheetCopies(have);   // 2.2.4: a real session replaces the copy that came from the Sheet (and a copy that arrives after the real one is dropped)
             while (have.length() > MAX_SESSIONS) have.remove(0);
             putArray(c, key, have);
@@ -164,7 +165,16 @@ final class Store {
             JSONObject s = have.optJSONObject(i);
             if (s != null && s.optLong("start_ms") == startMs) { try { s.put(field, value); hit = true; } catch (JSONException ignored) {} }
         }
+        if (!hit) {   // 12 Dec 2026: the part was joined into one charge: the verdict goes on the joined charge
+            JSONObject s = SessionFold.holding(have, startMs);
+            if (s != null) { try { s.put(field, value); hit = true; } catch (JSONException ignored) {} }
+        }
         if (hit) putArray(c, key, have);
+    }
+
+    /** 12 Dec 2026: the stored session that holds this start time (itself, or the joined charge it became part of). */
+    static synchronized JSONObject sessionHolding(Context c, String key, long startMs) {
+        return SessionFold.holding(array(c, key), startMs);
     }
 
     /** 2.2.3: copies a full-charge verdict onto a stored session that has none yet (used by the pasted backup). */

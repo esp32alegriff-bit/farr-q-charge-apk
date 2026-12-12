@@ -30,10 +30,12 @@ final class ShellyLogic {
         double wh, peakW;
         int minutes;
         long lastTs;      // start of the last minute that was processed (0 = none yet)
+        boolean bridged;  // 12 Dec 2026: a short meter gap was bridged inside this charge (not saved; display only)
     }
 
     static final long MINUTE = 60;
     static final long GAP = 90;   // more than this between two records means the meter lost power or time
+    static final long BRIDGE = 16 * 60;   // 12 Dec 2026: up to 15 missing minutes inside one charge are bridged
 
     /**
      * Feeds new minutes (oldest first) into the state. Minutes at or before state.lastTs are ignored.
@@ -43,11 +45,18 @@ final class ShellyLogic {
         List<Done> out = new ArrayList<>();
         for (Minute m : mins) {
             if (m.ts <= st.lastTs) continue;
-            if (st.open && st.lastTs > 0 && m.ts - st.lastTs > GAP) {
-                out.add(close(st, st.lastTs + MINUTE, "meter_gap"));
-            }
             double wh = Math.max(0, m.wh) * cal;
             double avgW = wh * 60.0;
+            if (st.open && st.lastTs > 0 && m.ts - st.lastTs > GAP) {
+                // 12 Dec 2026: a short meter gap (Shelly restart or Wi-Fi drop, 15 minutes or less) with the car still
+                // charging after it is the SAME charge. Only a long gap, or no charging after the gap, ends the charge.
+                if (m.ts - st.lastTs <= BRIDGE && avgW >= endW) {
+                    st.minutes += (int) ((m.ts - st.lastTs) / MINUTE) - 1;   // the missing minutes still count as charge time
+                    st.bridged = true;
+                } else {
+                    out.add(close(st, st.lastTs + MINUTE, "meter_gap"));
+                }
+            }
             double peak = Math.max(m.maxW * cal, avgW);
             if (!st.open) {
                 if (avgW > startW) {
@@ -65,7 +74,7 @@ final class ShellyLogic {
     private static Done close(State st, long endTs, String reason) {
         Done d = new Done();
         d.startTs = st.startTs; d.endTs = endTs; d.wh = st.wh; d.peakW = st.peakW; d.minutes = st.minutes; d.reason = reason;
-        st.open = false; st.wh = 0; st.peakW = 0; st.minutes = 0; st.startTs = 0;
+        st.open = false; st.wh = 0; st.peakW = 0; st.minutes = 0; st.startTs = 0; st.bridged = false;
         return d;
     }
 
