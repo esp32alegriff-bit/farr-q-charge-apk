@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 /** Everything the 1.7 layer keeps on the phone (the 1.6 screens keep their own data in WebView localStorage). */
 final class Store {
-    static final String APP_VERSION = "Ver_FarrQ_2.2.8.5_D";
+    static final String APP_VERSION = "Ver_FarrQ_2.2.8.5_E";
     static final int MAX_SESSIONS = 5000;
     static final int MAX_ALERTS = 1000;
 
@@ -24,7 +24,7 @@ final class Store {
         JSONObject o = new JSONObject();
         try {
             o.put("meterUrl", "http://192.168.1.128");
-            o.put("relayUrl", "http://192.168.1.120");
+            o.put("relayUrl", "http://192.168.1.129");   // 2.2.8.5_E: the bench relay board, relay 1 = Eskom (one relay)
             o.put("relayToken", "");
             o.put("mqttEnabled", false);
             o.put("mqttHost", "192.168.1.102");
@@ -52,6 +52,12 @@ final class Store {
             if (names != null) for (int i = 0; i < names.length(); i++) {
                 String k = names.getString(i);
                 d.put(k, saved.get(k));
+            }
+            // 2.2.8.5_E (12 Dec 2026): this app now uses relay 1 on the bench relay board (192.168.1.129), once moved from the old home board
+            if (!d.optBoolean("relayBenchSet")) {
+                if (d.optString("relayUrl").trim().replaceAll("/+$", "").equals("http://192.168.1.120")) { d.put("relayUrl", "http://192.168.1.129"); saved.put("relayUrl", "http://192.168.1.129"); }
+                d.put("relayBenchSet", true); saved.put("relayBenchSet", true);
+                prefs(c).edit().putString("config", saved.toString()).apply();
             }
         } catch (JSONException ignored) {}
         return d;

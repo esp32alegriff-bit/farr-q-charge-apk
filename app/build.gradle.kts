@@ -12,8 +12,8 @@ android {
         applicationId = "za.co.farrusco.farrqcharge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 47
-        versionName = "Ver_FarrQ_2.2.8.5_D"
+        versionCode = 48
+        versionName = "Ver_FarrQ_2.2.8.5_E"
     }
 
     compileOptions {

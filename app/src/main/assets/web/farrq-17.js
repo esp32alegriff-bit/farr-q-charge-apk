@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 const N=window.FarrNative||null;
-window.FARR_VER='Ver_FarrQ_2.2.8.5_D';
+window.FARR_VER='Ver_FarrQ_2.2.8.5_E';
 window.FARR_APP_URL='https://github.com/esp32alegriff-bit/farr-q-charge-apk/releases/latest';
 
 /* ---------- bridge ---------- */
@@ -448,7 +448,7 @@ function shRelayEv(){
       const why=typeof e.why==='string'?e.why:(RI_WHY[+e.why]||'');
       ev.push({ts:Date.UTC(+m[1],+m[2]-1,+m[3],+m[4]-2,+m[5],+m[6]),off:!/switched ON/i.test(why)});   // the relay clock is South African time (UTC+2)
     });
-    const on=!!(j.relay1_on&&j.relay2_on), onS=Math.min(+j.relay1_on_s||0,+j.relay2_on_s||0);
+    const on=!!j.relay1_on, onS=+j.relay1_on_s||0;   // 2.2.8.5_E: one relay, relay 1 = Eskom
     return {seen:src.seen,ev,on,onSince:on&&onS>0?src.seen-onS*1000:0};
   }catch(e){return null;}
 }
@@ -671,7 +671,7 @@ function paintHomeCard(){
      R('This session',se?n2(se.kwh,2)+' kWh · R'+n2(se.kwh*rate(),2)+' · '+dur(se.duration_s):'--')+
      R('Today',n2(v.today_kwh,2)+' kWh · R'+n2((v.today_kwh||0)*rate(),2))+
      R('Mode',esc(v.mode||'--'))+
-     R('EV relay',RELAY&&RELAY.connected?(RELAY.relay2On?'ON':'OFF')+' (relay board)':v.relay&&v.relay.reachable?(v.relay.relay2_on?'ON':'OFF')+' (meter report)':'unknown')+
+     R('Eskom relay 1',RELAY&&RELAY.connected?(RELAY.relay1On?'ON':'OFF')+' (bench board)':'unknown')+
      `</div>`;
   el.innerHTML=h;
 }
@@ -764,7 +764,7 @@ function paintRelay(){
   const r=RELAY, status=!r?'Checking…':r.connected?'Connected':'Not reachable';
   setTxt('rStatus',status); setTxt('hRStatus',status);
   $('rRows').innerHTML=r&&r.connected?
-    R('Relay 1 · Eskom input',r.relay1On?'ON':'OFF')+R('Relay 2 · EV charger',r.relay2On?'ON':'OFF')+R('Relay says',esc(r.message||''))
+    R('Relay 1 · Eskom',r.relay1On?'ON':'OFF')+R('Relay says',esc(r.message||''))
     :`<div class="small">${esc((r&&r.message)||'')}</div>`;
   paintRelayButtons();
   if(screen==='home')paintHomeCard();
@@ -801,8 +801,8 @@ window.farrRelay=async function(n,on){
 };
 window.farrCharge=async function(start){
   const ok=await askUser(start
-    ?{title:'Start charging?',text:'Eskom goes on first, then the EV charger. The relay board runs this order itself.',ok:'Start',tone:'green'}
-    :{title:'Stop charging?',text:'The EV charger goes off first, then Eskom. The relay board runs this order itself.',ok:'Stop',tone:'red'});
+    ?{title:'Start charging?',text:'This switches Eskom relay 1 ON.',ok:'Start',tone:'green'}
+    :{title:'Stop charging?',text:'This switches Eskom relay 1 OFF.',ok:'Stop',tone:'red'});
   if(ok)relayCmd(start?'/api/v1/charge/start':'/api/v1/charge/stop');
 };
 window.farrMode=async function(m){
@@ -900,7 +900,7 @@ const GUIDES=[
  'Find the page called DHCP, LAN, Address Reservation, Static Lease or Bound Devices (each router names it differently).',
  'Add a new reservation: paste the meter MAC address shown in the Meter section below, and type 192.168.1.128.',
  'Save or Apply, then restart the meter (unplug and plug its supply).',
- 'Do the same check for the relay board at 192.168.1.120 if you like; do not change the relay board itself.']],
+ 'Do the same check for the relay board at 192.168.1.129 if you like; do not change the relay board itself.']],
 ['Calibrate with the car and the Ellies meter',[
  'Start a normal home charge and wait two minutes for the car to settle (about 3000 W on the 13 A cable).',
  'Open Settings → Live meter and calibration.',
@@ -928,7 +928,7 @@ const GUIDES=[
 ['Troubleshooting each alert',[
  'Meter offline: check the meter supply, that the 2.4 GHz "Farrusco" Wi-Fi is on channel 6, and the address in Connections.',
  'Relay OFF but power still flowing: normal while no contactor is fitted; later it means a stuck or bypassed contactor.',
- 'Relay command failed: check the relay board is on, at 192.168.1.120, and the token in Connections matches.',
+ 'Relay command failed: check the relay board is on, at 192.168.1.129, and the token in Connections matches.',
  'Current above the limit: the car drew more than the over-current level; check the cable and socket for heat.',
  'Charging stopped suddenly: power fell from a full charge to nothing within a minute (breaker, plug pulled, car fault or power cut).',
  'Meter clock not set: the meter has no internet time yet; sessions are corrected once it gets the time.']]
@@ -966,7 +966,7 @@ function relayDetHTML(){
   if(!j.reachable)return section('Relay board, details','<div class="small">'+esc(j.message||'Not reachable')+'</div>'+R('Address',esc(j.address||'')));
   const has=j.led_eskom_green!==undefined;
   let b='';
-  b+=R('Eskom relay (relay 1)',j.relay1_on?'ON':'OFF')+R('EV relay (relay 2)',j.relay2_on?'ON':'OFF');
+  b+=R('Eskom relay (relay 1)',j.relay1_on?'ON':'OFF');
   if(has){
     b+='<div style="display:flex;justify-content:center;padding:10px 0 4px"><div style="text-align:center"><div class="small" style="margin-bottom:6px">ESKOM</div>'+dot(j.led_eskom_green==1,'#2fd37a','green')+dot(j.led_eskom_red==1,'#ff4d4d','red')+'</div><div style="text-align:center"><div class="small" style="margin-bottom:6px">EV</div>'+dot(j.led_ev_green==1,'#2fd37a','green')+dot(j.led_ev_red==1,'#ff4d4d','red')+'</div></div>';
     const exp1=j.relay1_on?[1,0]:[0,1], exp2=j.relay2_on?[1,0]:[0,1];
@@ -1367,9 +1367,8 @@ function riRows(j){
   if(j.espnow_age_ms_crowpanel!==undefined)add('CrowPanel (ESP-NOW)',riAge(j.espnow_age_ms_crowpanel)+' · '+j.espnow_rssi_crowpanel+' dBm'+(j.espnow_rx_crowpanel!==undefined?' · '+j.espnow_rx_crowpanel+' frames':''));
   if(j.espnow_age_ms_waveshare!==undefined)add('Waveshare (ESP-NOW)',riAge(j.espnow_age_ms_waveshare)+' · '+j.espnow_rssi_waveshare+' dBm'+(j.espnow_rx_waveshare!==undefined?' · '+j.espnow_rx_waveshare+' frames':''));
   if(j.relay1_on!==undefined)add('Relay 1 (Eskom)',j.relay1_on?'ON':'OFF');
-  if(j.relay2_on!==undefined)add('Relay 2 (EV)',j.relay2_on?'ON':'OFF');
+  
   if(j.latched_relay1!==undefined)add('Relay 1 latched',riYes(j.latched_relay1));
-  if(j.latched_relay2!==undefined)add('Relay 2 latched',riYes(j.latched_relay2));
   if(j.led_eskom_green!==undefined)add('LEDs (Eskom green/red · EV green/red)',j.led_eskom_green+'/'+j.led_eskom_red+' · '+j.led_ev_green+'/'+j.led_ev_red);
   add('LED corrections',j.led_fixes);add('Ignored frames',j.ignored_frames);
   if(j.free_heap!==undefined)add('Free memory',Math.round(j.free_heap/1024)+' kB');

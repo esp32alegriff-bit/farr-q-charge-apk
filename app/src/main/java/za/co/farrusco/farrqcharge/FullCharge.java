@@ -65,7 +65,7 @@ final class FullCharge {
         String v = FullLogic.step(st, now, live.optBoolean("charging"), live.optDouble("watts", 0), () -> {
             JSONObject r = Relay.status(c);
             int k = !r.optBoolean("connected") ? FullLogic.RELAY_UNREAD
-                    : r.optBoolean("relay1On") && r.optBoolean("relay2On") ? FullLogic.RELAY_BOTH_ON : FullLogic.RELAY_NOT_BOTH_ON;
+                    : r.optBoolean("relay1On") ? FullLogic.RELAY_BOTH_ON : FullLogic.RELAY_NOT_BOTH_ON;   // 2.2.8.5_E: one relay, relay 1 = Eskom
             lastRead[0] = k;
             return k;
         });
