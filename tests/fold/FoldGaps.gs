@@ -182,7 +182,7 @@ function foldAlerts_(ss, spans) {
   var c = foldCols_(head, ['When', 'Type', 'Side', 'What happened']);
   if (c['When'] < 0 || c['Type'] < 0) return;
   var types = {session_end: 1, session_start: 1, charge_not_full: 1, charge_full_unsure: 1, charge_full: 1};
-  var n = sh.getLastRow() - 1, data = sh.getRange(2, 1, n, head.length).getValues(), kill = [];
+  var n = sh.getLastRow() - 1, data = sh.getRange(2, 1, n, head.length).getValues(), kill = [], seen = {};
   for (var i = 0; i < data.length; i++) {
     if (!types[String(data[i][c['Type']])]) continue;
     var t = foldMs_(data[i][c['When']]);
@@ -195,6 +195,10 @@ function foldAlerts_(ss, spans) {
           {session_end: 1, charge_full: 1, charge_not_full: 1, charge_full_unsure: 1}[String(data[i][c['Type']])]) {
         var txt = String(data[i][c['What happened']]);
         var fixed = txt.replace(/\d+(\.\d+)? kWh/, sp.kwh.toFixed(2) + ' kWh').replace(/ in \d+ min/, ' in ' + Math.round((sp.end - sp.start) / 60000) + ' min');
+        // 13 Dec 2026: a phone re-sends the alert with its old text, so the fixed text must never be stored twice
+        var dk = t + '|' + data[i][c['Type']] + '|' + (c['Side'] >= 0 ? data[i][c['Side']] : '') + '|' + fixed;
+        if (seen[dk]) { kill.push(i); break; }
+        seen[dk] = true;
         if (fixed !== txt) sh.getRange(i + 2, c['What happened'] + 1).setValue(fixed);
         break;
       }

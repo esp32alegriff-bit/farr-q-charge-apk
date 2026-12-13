@@ -86,6 +86,9 @@ for (const [file,pw,isAdv] of [['old.gs','pw1',false],['adv.gs','pw2',true]]) {
   ok(txt('charge_full@'+(B1+6*MIN))==='Full charge recorded, 9.80 kWh. The car stopped by itself.',tag+'full alert shows the whole charge: '+txt('charge_full@'+(B1+6*MIN)));
   meter([old9,sA,sB],alertsSplit);
   ok(txt('session_end@'+B1)==='Charging finished, 9.80 kWh in 218 min',tag+'phone re-sends the old alert text: still the whole charge');
+  for(let k=0;k<4;k++) meter([old9,sA,sB],alertsSplit);
+  const cnt=ty=>S['Alerts'].rows.slice(1).filter(x=>x[1]===ty&&+x[0]===(ty==='session_end'?B1:B1+6*MIN)).length;
+  ok(cnt('session_end')===1&&cnt('charge_full')===1,tag+'old alert text re-sent 5 more times: still ONE end alert and ONE full alert ('+cnt('session_end')+','+cnt('charge_full')+')');
   ok(txt('session_end@'+old9.end_ms)===''||!/9\.80/.test(txt('session_end@'+old9.end_ms)),tag+'other charges alerts untouched');
   // a long gap is two real charges
   meter([gapFar,after40]);
