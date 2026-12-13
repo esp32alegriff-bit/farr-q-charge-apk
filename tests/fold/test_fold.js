@@ -90,6 +90,15 @@ for (const [file,pw,isAdv] of [['old.gs','pw1',false],['adv.gs','pw2',true]]) {
   const cnt=ty=>S['Alerts'].rows.slice(1).filter(x=>x[1]===ty&&+x[0]===(ty==='session_end'?B1:B1+6*MIN)).length;
   ok(cnt('session_end')===1&&cnt('charge_full')===1,tag+'old alert text re-sent 5 more times: still ONE end alert and ONE full alert ('+cnt('session_end')+','+cnt('charge_full')+')');
   ok(txt('session_end@'+old9.end_ms)===''||!/9\.80/.test(txt('session_end@'+old9.end_ms)),tag+'other charges alerts untouched');
+  // 13 Dec 2026: minute data of a charge that grew after a join is completed, never doubled
+  const mrow=(t,w)=>[t,w,w/230,w,0,0];
+  const post=m=>L.post(Object.assign({token:pw,kind:'app',phone:'Antonio',charges:[],trips:[],readings:[],summary:{},extra:{detail:[],alerts:[],minutes:m}},side));
+  const before=(S['Minute data']?S['Minute data'].rows.length:1);
+  post([{start:A0,rows:[mrow(A0,2600),mrow(A0+MIN,2600)]}]);
+  post([{start:A0,rows:[mrow(A0,2600),mrow(A0+MIN,2600),mrow(A0+2*MIN,2600),mrow(A0+3*MIN,2600)]}]);
+  post([{start:A0,rows:[mrow(A0,2600),mrow(A0+MIN,2600),mrow(A0+2*MIN,2600),mrow(A0+3*MIN,2600)]}]);
+  const mins=S['Minute data'].rows.length-before;
+  ok(mins===4,tag+'minute data: first part, then the whole joined charge, then again = 4 rows, not 2 and not 10 ('+mins+')');
   // a long gap is two real charges
   meter([gapFar,after40]);
   ok(sess().filter(x=>+x[0]===gapFar.start_ms||+x[0]===after40.start_ms).length===2,tag+'a gap of 40 min stays two charges');

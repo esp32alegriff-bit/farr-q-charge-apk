@@ -49,8 +49,10 @@ function saveMins(){
   while(ks.length>120)delete MINS[ks.shift()];
   lsSet('farrq.mins',MINS);
 }
+/* 13 Dec 2026: stored minutes count only when they reach the charge's end (a joined charge grew after the first part was stored) */
+function minsOk(x){const mc=MINS[x.start_ms];return !!mc&&(String(x.end_reason||'').indexOf('(joined)')<0||(mc.end||0)>=x.end_ms-60000);}
 async function minutesFor(startMs,endMs,open){
-  if(!open&&MINS[startMs])return MINS[startMs].pts;
+  if(!open&&MINS[startMs]&&(MINS[startMs].end||0)>=endMs-60000)return MINS[startMs].pts;
   const r=await call('meterMinutes',{from:Math.floor(startMs/1000)-120,to:Math.ceil(endMs/1000)+120});
   const pts=((r&&r.points)||[]).filter(p=>p[0]>=startMs-120000&&p[0]<=endMs+120000);
   if(!open&&pts.length){MINS[startMs]={pts,end:endMs};saveMins();MODEL=null;}
@@ -377,7 +379,7 @@ let learnBusy=false;
 async function prefetch(){
   if(learnBusy)return; learnBusy=true; let got=0;
   try{
-    const ss=sessions().filter(x=>x.kwh>=0.1&&!MINS[x.start_ms]).slice().reverse();
+    const ss=sessions().filter(x=>x.kwh>=0.1&&!minsOk(x)).slice().reverse();
     for(const r of ss){
       if(got>=6)break;
       try{await minutesFor(r.start_ms,r.end_ms,false);got++;}catch(e){break;}
@@ -492,7 +494,7 @@ function reportData(cut){
   return {M,R,calc,items,est,pct:PCT.filter(p=>p.ts>=(cut||0)),alerts:al,typW:M.typW,conf:conf(M.n)};
 }
 async function prepareReport(cut){
-  const ss=sessions(true).filter(x=>x.end_ms>=(cut||0)&&x.kwh>=0.1&&!MINS[x.start_ms]).slice(-25);
+  const ss=sessions(true).filter(x=>x.end_ms>=(cut||0)&&x.kwh>=0.1&&!minsOk(x)).slice(-25);
   for(const x of ss){
     try{await Promise.race([minutesFor(x.start_ms,x.end_ms,false),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),8000))]);}
     catch(e){break;}
@@ -522,9 +524,11 @@ function sheetExtra(){
     laterAt:c.r1?c.r1.ts:0,laterOdo:c.r1?c.r1.odo:'',earlierAt:c.r0?c.r0.ts:0,earlierPct:c.r0?c.r0.pct:'',earlierOdo:c.r0?c.r0.odo:'',
     fwd:c.fwd==null?'':+c.fwd.toFixed(1),diff:c.diff==null?'':+c.diff.toFixed(1)}));
   const minutes=[];let rows=0;
-  ss.forEach(x=>{const mc=MINS[x.start_ms];if(!mc||sent.includes(x.start_ms)||rows>1500)return;
+  /* 13 Dec 2026: a charge is sent again when its end changed (a joined charge grew); the Sheet adds only the new minutes */
+  const sentKey=x=>x.start_ms+':'+x.end_ms, joined=x=>String(x.end_reason||'').indexOf('(joined)')>=0;
+  ss.forEach(x=>{const mc=MINS[x.start_ms];if(!mc||!minsOk(x)||sent.includes(sentKey(x))||(sent.includes(x.start_ms)&&!joined(x))||rows>1500)return;
     let k=0;const out=mc.pts.map(p=>{k+=p[1]/60000;return [p[0],p[1],p[2],p[3],+k.toFixed(4),+(k*rate()).toFixed(3)];});
-    minutes.push({start:x.start_ms,rows:out});rows+=out.length;});
+    minutes.push({start:x.start_ms,end:x.end_ms,rows:out});rows+=out.length;});
   const day=new Date();day.setHours(0,0,0,0);
   const est=[50,60,70,80,90,95].map(p=>remaining(p,M.typW));
   const estRow={date:day.getTime(),stored:M.total,used:M.n,conf:conf(M.n),ratio:+R.toFixed(3),loss:+((R-1)*100).toFixed(1),src:M.ratio!=null?'measured':'setting',taper:M.taper.length,
@@ -541,7 +545,7 @@ function sheetExtra(){
     minutes,estimates:[estRow],daily:dailyRows,alerts:al,settings:log.map(l=>({ts:l.ts,v:l.v}))};
 }
 function sheetSent(extra){
-  try{if(!extra||!extra.minutes)return;const sent=lsGet('farrq.minSent',[]);extra.minutes.forEach(m=>{if(!sent.includes(m.start))sent.push(m.start);});lsSet('farrq.minSent',sent.slice(-400));}catch(e){}
+  try{if(!extra||!extra.minutes)return;const sent=lsGet('farrq.minSent',[]);extra.minutes.forEach(m=>{const k=m.end?m.start+':'+m.end:m.start;if(!sent.includes(k))sent.push(k);});lsSet('farrq.minSent',sent.slice(-400));}catch(e){}
 }
 
 /* ---------- wiring ---------- */

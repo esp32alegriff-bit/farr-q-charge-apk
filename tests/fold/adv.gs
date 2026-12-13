@@ -147,13 +147,15 @@ function extra_(ss, x, now, side) {
   // minute data: appended once per charge and side (a charge already in the tab is skipped)
   if (x.minutes && x.minutes.length) {
     var sh = sheet_(ss, TABS.minutes), have = {}, last = sh.getLastRow();
-    if (last > 1) sh.getRange(2, 2, last - 1, 2).getValues().forEach(function (v) {
-      have[String(v[0]) + '|' + (v[1] instanceof Date ? v[1].getTime() : String(v[1]))] = 1;
+    // 13 Dec 2026: per charge and side, only the minutes after the last one already in the tab are added (a charge that grew is completed)
+    if (last > 1) sh.getRange(2, 1, last - 1, 3).getValues().forEach(function (v) {
+      var k = String(v[1]) + '|' + (v[2] instanceof Date ? v[2].getTime() : String(v[2])), t = v[0] instanceof Date ? v[0].getTime() : +v[0];
+      if (!(have[k] >= t)) have[k] = t;
     });
     var add = [];
     x.minutes.forEach(function (m) {
-      if (have[side + '|' + (+m.start)]) return;
-      (m.rows || []).forEach(function (r) { add.push([d_(r[0]), side, d_(m.start), r[1], r[2], r[3], r[4], r[5]]); });
+      var after = have[side + '|' + (+m.start)];
+      (m.rows || []).forEach(function (r) { if (after === undefined || +r[0] > after) add.push([d_(r[0]), side, d_(m.start), r[1], r[2], r[3], r[4], r[5]]); });
     });
     if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 8).setValues(add); n += add.length; }
   }
