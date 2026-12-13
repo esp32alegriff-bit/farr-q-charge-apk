@@ -89,6 +89,7 @@ function doPost(e) {
     }
     if (p.kind === 'meter' && p.live) live_(ss, p.live, now);
     if (p.kind === 'relay' && p.relay) { try { n += relay_(ss, p.relay, phone, now); } catch (x6) { /* relay info never stops the sync */ } }
+    try { foldGaps_(ss); } catch (xf) { /* 12 Dec 2026: joining meter-gap splits never stops the sync */ }
     var extra = {script: SCRIPT_VERSION};
     if (p.kind === 'app' && p.wantReadings) extra.readings = readings_(ss);
     var asks = (p.kind === 'app' || p.kind === 'pull');
