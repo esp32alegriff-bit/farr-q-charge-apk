@@ -24,7 +24,13 @@ import java.io.IOException;
 final class Poller {
     private Poller() {}
 
-    static final long CHARGING_MS = 30_000, IDLE_MS = 5 * 60_000, UNREACHABLE_MS = 15 * 60_000, AWAY_MS = 5 * 60_000;
+    static final long OFFLINE_REPEAT_MS = 30 * 60_000;   // 13 Dec 2026
+
+    /** 13 Dec 2026: the meter is still lost and the last phone alert about it is 30 minutes old or more. */
+    static boolean repeatDue(long fails, long lastSeen, long now, long lastNotified) {
+        return fails > 3 && lastSeen > 0 && now - lastNotified >= OFFLINE_REPEAT_MS;
+    }
+    static final long CHARGING_MS = 30_000, IDLE_MS = 5 * 60_000, UNREACHABLE_MS = 2 * 60_000, AWAY_MS = 5 * 60_000;
     static final String ACTION_POLL = "za.co.farrusco.farrqcharge.POLL";
     static final String ACTION_NET = "za.co.farrusco.farrqcharge.NET";
 
@@ -189,6 +195,7 @@ final class Poller {
         if (Store.getLong(c, k(demo, "fails"), 0) >= 3 && !demo)
             Alerts.add(c, "meter_online", "info", "EV meter is back online", System.currentTimeMillis(), false, true);
         Store.putLong(c, k(demo, "fails"), 0);
+        Store.putLong(c, k(demo, "offNotified"), 0);
         Store.putLong(c, k(demo, "lastSeen"), System.currentTimeMillis());
         Store.putObject(c, k(demo, "lastLive"), L);
     }
@@ -196,8 +203,15 @@ final class Poller {
     private static void failed(Context c, boolean demo) {
         long f = Store.getLong(c, k(demo, "fails"), 0) + 1;
         Store.putLong(c, k(demo, "fails"), f);
-        if (f == 3 && Store.getLong(c, k(demo, "lastSeen"), 0) > 0)
-            Alerts.add(c, "meter_offline", "warning", "EV meter is not answering on home Wi-Fi", System.currentTimeMillis(), false, true);
+        long now = System.currentTimeMillis(), seen = Store.getLong(c, k(demo, "lastSeen"), 0);
+        if (f == 3 && seen > 0) {
+            Alerts.add(c, "meter_offline", "warning", "EV meter is not answering on home Wi-Fi", now, false, true);
+            Store.putLong(c, k(demo, "offNotified"), now);
+        } else if (!demo && repeatDue(f, seen, now, Store.getLong(c, k(demo, "offNotified"), 0)) && !Alerts.isOff(c, "meter_offline")) {
+            // 13 Dec 2026: keep telling the phone every 30 minutes while the meter stays lost (a phone alert only, not a new log line)
+            Store.putLong(c, k(demo, "offNotified"), now);
+            Alerts.show(c, "EV meter still not answering, for " + ((now - seen) / 60_000L) + " min. Check the Shelly has power.", "critical");
+        }
     }
 
     /* ---------- background scheduling ---------- */

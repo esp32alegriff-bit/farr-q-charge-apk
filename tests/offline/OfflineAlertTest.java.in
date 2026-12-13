@@ -1,0 +1,17 @@
+public class T {
+  static final long OFFLINE_REPEAT_MS = 30 * 60_000;
+  static final long UNREACHABLE_MS = 2 * 60_000;
+  //SRC
+  public static void main(String[] a){ int fail=0;
+    long t0=1_797_094_920_000L, seen=t0;
+    // meter lost at t0; the phone polls every 2 min; 3rd failure = first alert; then repeats every 30 min
+    long notified=0; int first=-1; java.util.List<Long> reps=new java.util.ArrayList<>();
+    for(int f=1; f<=40; f++){ long now=t0+f*UNREACHABLE_MS;
+      if(f==3){ first=(int)((now-t0)/60000); notified=now; }
+      else if(repeatDue(f,seen,now,notified)){ notified=now; reps.add((now-t0)/60000); } }
+    if(first!=6){fail++;System.out.println("FAIL first alert at "+first+" min");} else System.out.println("PASS first alert 6 min after the meter was lost");
+    if(!reps.equals(java.util.Arrays.asList(36L,66L))){fail++;System.out.println("FAIL repeats "+reps);} else System.out.println("PASS repeats at 36 and 66 min while still lost");
+    if(repeatDue(2,seen,t0+99*60000,0)){fail++;System.out.println("FAIL repeat before first alert");} else System.out.println("PASS no repeat before the first alert");
+    if(repeatDue(10,0,t0+99*60000,0)){fail++;System.out.println("FAIL repeat for a meter never seen");} else System.out.println("PASS no alert for a meter never seen");
+    System.out.println(fail==0?"ALL PASS":"FAILURES "+fail); System.exit(fail); }
+}
