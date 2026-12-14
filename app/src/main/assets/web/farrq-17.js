@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 const N=window.FarrNative||null;
-window.FARR_VER='Ver_FarrQ_2.2.8.5_H';
+window.FARR_VER='Ver_FarrQ_2.2.8.5_I';
 window.FARR_APP_URL='https://github.com/esp32alegriff-bit/farr-q-charge-apk/releases/latest';
 
 /* ---------- bridge ---------- */
@@ -1158,6 +1158,21 @@ function rmMerge(rows){
 }
 window.farrRmMerge=rmMerge;
 
+/* 2.2.8.5_I: entries the owner listed in the Sheet tab "Wrong entries" (sent back as "voids") are taken off this phone.
+   Only a typed trip or charge at the same time (within 2 s) is removed; nothing else is ever touched. */
+function rmVoids(v){
+  const res={removed:0};
+  if(!Array.isArray(v)||!v.length||typeof E==='undefined')return res;
+  for(let i=E.length-1;i>=0;i--){
+    const e=E[i];
+    if(!(e.kind==='trip'||e.kind==='charge'))continue;
+    if(v.some(x=>x&&x.kind===e.kind&&Math.abs(+x.ts-e.ts)<=2000)){E.splice(i,1);res.removed++;}
+  }
+  if(res.removed){(rmSaveOrig||window.save)();try{renderAll();}catch(e){}}
+  return res;
+}
+window.farrRmVoids=rmVoids;
+
 /* ---------- 2.2.4: finished Shelly charges and the last meter reading, as copied to the Sheet by the phone at home ---------- */
 /* A copy is only added when this phone has no measured session of its own at that time, so at home nothing is ever counted twice.
    Copies are tagged from_sheet: they are never sent back to the Sheet, and the app removes them when the real session arrives. */
@@ -1197,6 +1212,7 @@ async function rmSend(manual){
     try{if(pl.extra&&window.farr22&&farr22.sheetSent)farr22.sheetSent(pl.extra);}catch(e){}
     try{if(rmPending){const old=JSON.parse(localStorage.getItem('farrq.rmAuto')||'[]').filter(t=>!rmPending.gone.includes(t));localStorage.setItem('farrq.rmAuto',JSON.stringify([...new Set(old.concat(rmPending.sent))].slice(-500)));}}catch(e){}
     let note='', mm={added:0,filled:0};
+    try{const vd=rmVoids(r.voids);if(vd.removed){note+=' · '+vd.removed+' wrong entr'+(vd.removed>1?'ies':'y')+' removed';say('Wrong entry removed (listed in the Sheet)');rmSoon(3000);}}catch(e){}
     try{const m=rmMerge(r.readings);mm=m;if(m.added||m.filled)note=' · '+m.added+' new from the other phone'+(m.filled?', '+m.filled+' filled in':'');if(m.added||m.filled)say('Updated from the other phone');}catch(e){note=' · could not read the other phone ('+e.message+')';}
     try{const mt=rmMergeMeter(r.meter);if(mt.added){note+=' · '+mt.added+' charge'+(mt.added>1?'s':'')+' from the Sheet';say('Charges updated from the Sheet');}}catch(e){}
     const sv=r.script?('Sheet script '+r.script+(rmOk(r.script)?' (matches)':' - paste the new script and redeploy')):'Sheet script is OLD - paste the new script and redeploy';

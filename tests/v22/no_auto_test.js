@@ -7,5 +7,5 @@ ok(!/farrAutoSave\(/.test(h),'no AUTO rules card');
 ok(!/Relays and AUTO/.test(h),'no "Relays and AUTO" headings');
 ok(/farrRelay\(1,true\)/.test(h)&&/farrRelay\(1,false\)/.test(h),'relay 1 ON and OFF stay');
 ok(/farrCharge\(true\)/.test(h)&&/farrCharge\(false\)/.test(h),'START and STOP stay');
-ok(/Ver_FarrQ_2\.2\.8\.5_H/.test(h),'version shows 2.2.8.5_H');
+ok(/Ver_FarrQ_2\.2\.8\.5_I/.test(h),'version shows 2.2.8.5_I');
 console.log(bad?'FAILED':'ALL PASS');process.exit(bad?1:0);
